@@ -8,7 +8,8 @@ import {
   Clock, 
   LayoutGrid, 
   List, 
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 
 const App = () => {
@@ -78,6 +79,10 @@ const App = () => {
     setTasks(prev => prev.filter(t => !t.completed));
   };
 
+  const clearCompletedByPriority = (priority) => {
+    setTasks(prev => prev.filter(t => !(t.priority === priority && t.completed)));
+  };
+
     // 优先级权重映射
   const priorityWeight = {
     high: 1,
@@ -108,11 +113,46 @@ const App = () => {
   }, [tasks, filter]);
 
   const matrixGroups = useMemo(() => ({
-    high: tasks.filter(t => t.priority === 'high' && !t.completed),
-    medium: tasks.filter(t => t.priority === 'medium' && !t.completed),
-    low: tasks.filter(t => t.priority === 'low' && !t.completed),
-    none: tasks.filter(t => t.priority === 'none' && !t.completed)
+    high: tasks.filter(t => t.priority === 'high'),
+    medium: tasks.filter(t => t.priority === 'medium'),
+    low: tasks.filter(t => t.priority === 'low'),
+    none: tasks.filter(t => t.priority === 'none')
   }), [tasks]);
+
+  useEffect(() => {
+    const cleanupOldTasks = () => {
+      const now = new Date();
+      const currentHour = now.getHours();
+      
+      if (currentHour >= 4) {
+        const today = new Date();
+        today.setHours(4, 0, 0, 0);
+        
+        setTasks(prevTasks => {
+          const filtered = prevTasks.filter(task => {
+            if (!task.completed) return true;
+            
+            const taskCreated = new Date(task.createdAt);
+            return taskCreated >= today;
+          });
+          
+          if (filtered.length !== prevTasks.length) {
+            console.log(`清理了 ${prevTasks.length - filtered.length} 个已完成任务`);
+          }
+          
+          return filtered;
+        });
+      }
+    };
+    
+    if (isLoaded) {
+      cleanupOldTasks();
+      
+      const interval = setInterval(cleanupOldTasks, 60000);
+      
+      return () => clearInterval(interval);
+    }
+  }, [isLoaded]);
 
   const completionRate = useMemo(() => {
     if (tasks.length === 0) return 0;
@@ -237,9 +277,18 @@ const App = () => {
                     <span className={`w-2 h-2 rounded-full ${p.color}`}></span>
                     {p.label}
                   </h3>
-                  <span className="text-xs font-bold px-2 py-1 rounded-full bg-white/50 text-slate-500">
-                    {matrixGroups[p.id].length}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold px-2 py-1 rounded-full bg-white/50 text-slate-500">
+                      {matrixGroups[p.id].length}
+                    </span>
+                    <button
+                      onClick={() => clearCompletedByPriority(p.id)}
+                      className="p-1.5 rounded-lg bg-white/50 text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
+                      title="清理已完成"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
                 </div>
                 
                 <div className="space-y-3">
